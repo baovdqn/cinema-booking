@@ -1,9 +1,29 @@
 package com.billy.cinema_booking.dto.response;
 
-public class MovieResponse {
+import java.time.Instant;
+import java.time.LocalDate;
 
-    // TODO: Định nghĩa các trường thông tin phim trả về cho client
-    // Gợi ý: id, title, durationMinutes, releaseDate, posterKey, status, createdAt, updatedAt
-    // Thêm phương thức chuyển đổi từ Movie Entity sang MovieResponse (hoặc dùng MapStruct / Builder)
+import com.billy.cinema_booking.entity.Movie;
+import com.billy.cinema_booking.entity.MovieStatus;
 
+public record MovieResponse(
+        Long id,
+        String title,
+        Integer durationMinutes,
+        LocalDate releaseDate,
+        String posterKey,
+        MovieStatus status,
+        Instant createdAt,
+        Instant updatedAt) {
+    public static MovieResponse from(Movie movie) {
+        return new MovieResponse(
+                movie.getId(),
+                movie.getTitle(),
+                movie.getDurationMinutes(),
+                movie.getReleaseDate(),
+                movie.getPosterKey(),
+                movie.getStatus(),
+                movie.getCreatedAt(),
+                movie.getUpdatedAt());
+    }
 }
