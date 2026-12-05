@@ -1,7 +1,11 @@
 package com.billy.cinema_booking.controller;
 
 import java.util.List;
+import java.util.Set;
 
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -15,9 +19,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.billy.cinema_booking.common.PageableValidator;
 import com.billy.cinema_booking.dto.request.MovieRequest;
 import com.billy.cinema_booking.dto.request.UpdateMovieRequest;
 import com.billy.cinema_booking.dto.response.MovieResponse;
+import com.billy.cinema_booking.dto.response.PageResponse;
 import com.billy.cinema_booking.entity.MovieStatus;
 import com.billy.cinema_booking.service.MovieService;
 
@@ -31,12 +37,18 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/movies")
 @RequiredArgsConstructor
 public class MovieController {
+    private static final Set<String> SORTABLE_FIELDS =
+            Set.of("id", "title", "releaseDate", "durationMinutes", "createdAt", "updatedAt");
+
     private final MovieService movieService;
 
-    @Operation(summary = "Lấy danh sách phim", description = "Trả về danh sách phim hiện có hoặc lọc theo trạng thái")
+    @Operation(summary = "Lấy danh sách phim", description = "Trả về danh sách phim hiện có hoặc lọc theo trạng thái (có phân trang)")
     @GetMapping
-    public List<MovieResponse> getAllMovies(@RequestParam(required = false) List<MovieStatus> status) {
-        return movieService.getAllMovies(status);
+    public PageResponse<MovieResponse> getAllMovies(
+            @RequestParam(required = false) List<MovieStatus> status,
+            @ParameterObject @PageableDefault(size = 10, sort = "updatedAt") Pageable pageable) {
+        PageableValidator.validateSort(pageable.getSort(), SORTABLE_FIELDS);
+        return movieService.getAllMovies(status, pageable);
     }
 
     @Operation(summary = "Lấy thông tin phim", description = "Trả về thông tin phim hiện có trong hệ thống")
