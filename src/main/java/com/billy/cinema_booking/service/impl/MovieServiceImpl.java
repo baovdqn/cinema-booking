@@ -3,12 +3,15 @@ package com.billy.cinema_booking.service.impl;
 import java.time.Instant;
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.billy.cinema_booking.dto.request.MovieRequest;
 import com.billy.cinema_booking.dto.request.UpdateMovieRequest;
 import com.billy.cinema_booking.dto.response.MovieResponse;
+import com.billy.cinema_booking.dto.response.PageResponse;
 import com.billy.cinema_booking.entity.Movie;
 import com.billy.cinema_booking.entity.MovieStatus;
 import com.billy.cinema_booking.exception.ResourceNotFoundException;
@@ -24,11 +27,11 @@ public class MovieServiceImpl implements MovieService {
     private final MovieRepository movieRepository;
 
     @Override
-    public List<MovieResponse> getAllMovies(List<MovieStatus> status) {
-        List<Movie> movies = (status == null || status.isEmpty())
-                ? movieRepository.findAll()
-                : movieRepository.findByStatusIn(status);
-        return movies.stream().map(MovieResponse::from).toList();
+    public PageResponse<MovieResponse> getAllMovies(List<MovieStatus> status, Pageable pageable) {
+        Page<Movie> movies = (status == null || status.isEmpty())
+                ? movieRepository.findAll(pageable)
+                : movieRepository.findByStatusIn(status, pageable);
+        return PageResponse.from(movies.map(MovieResponse::from));
     }
 
     @Override
