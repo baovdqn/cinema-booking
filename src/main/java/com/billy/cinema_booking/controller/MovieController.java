@@ -37,8 +37,8 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/movies")
 @RequiredArgsConstructor
 public class MovieController {
-    private static final Set<String> SORTABLE_FIELDS =
-            Set.of("id", "title", "releaseDate", "durationMinutes", "createdAt", "updatedAt");
+    private static final Set<String> SORTABLE_FIELDS = Set.of("id", "title", "releaseDate", "durationMinutes",
+            "createdAt", "updatedAt");
 
     private final MovieService movieService;
 
