@@ -84,13 +84,13 @@
 **Việc cần làm**
 
 - [x] Tự viết changelog `002` (showtime) và `003` (showtime_seat)
-- [ ] Entity và quan hệ JPA cho `cinema`, `room`, `seat`, `movie`, `showtime`
-- [ ] API admin: CRUD phim, rạp, phòng, suất chiếu
+- [x] Entity và quan hệ JPA cho `cinema`, `room`, `seat`, `movie`, `showtime`
+- [ ] API admin: CRUD phim, rạp, phòng, suất chiếu (đã xong `Movie`, `Cinema`; còn `Room`, `Seat`, `Showtime`)
 - [ ] Khi tạo suất chiếu, sinh sẵn dòng `showtime_seat` cho mọi ghế của phòng
-- [ ] API khách: danh sách phim, chi tiết phim, suất chiếu theo phim, rạp, ngày (có phân trang)
-- [ ] Tách DTO khỏi entity, validation đầu vào
-- [ ] Xử lý lỗi tập trung (`@RestControllerAdvice`)
-- [ ] Tài liệu API bằng springdoc (Swagger UI)
+- [ ] API khách: danh sách phim, chi tiết phim, suất chiếu theo phim, rạp, ngày (có phân trang) (đã xong `Movie`, `Cinema`; còn `Showtime`)
+- [x] Tách DTO khỏi entity, validation đầu vào
+- [x] Xử lý lỗi tập trung (`@RestControllerAdvice`)
+- [x] Tài liệu API bằng springdoc (Swagger UI)
 - [ ] Test đầu tiên: JUnit 5, Mockito, test repository với Testcontainers (Postgres thật)
 
 **Kiến thức cần học:** JPA/Hibernate (quan hệ, lazy vs eager, `@Transactional`), bài toán N+1, DTO, đọc stack trace, test pyramid trong Java.
