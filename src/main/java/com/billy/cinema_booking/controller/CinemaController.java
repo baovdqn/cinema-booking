@@ -6,7 +6,6 @@ import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -66,8 +65,8 @@ public class CinemaController {
 
     @Operation(summary = "Xóa rạp", description = "Ngừng hoạt động rạp theo ID")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteCinema(@PathVariable Long id) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteCinema(@PathVariable Long id) {
         cinemaService.deleteCinema(id);
-        return ResponseEntity.noContent().build();
     }
 }
