@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,8 +17,15 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import com.billy.cinema_booking.dto.response.ErrorResponse;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    /** Unique constraint trong DB → message 409 trả cho client. */
+    private static final Map<String, String> UNIQUE_CONSTRAINT_MESSAGES = Map.of(
+            "uq_room_cinema_name", "Tên phòng đã tồn tại trong rạp (kể cả phòng đang ngừng hoạt động)");
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException ex) {
@@ -47,6 +56,33 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(BadRequestException ex) {
         return buildErrorResponse(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ErrorResponse> handleBusiness(BusinessException ex) {
+        return buildErrorResponse(ex.getStatus(), ex.getStatus().getReasonPhrase(), ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+        String constraint = findConstraintName(ex);
+        String message = constraint == null ? null : UNIQUE_CONSTRAINT_MESSAGES.get(constraint);
+        if (message != null) {
+            return buildErrorResponse(HttpStatus.CONFLICT, "Conflict", message, null);
+        }
+        // NOT NULL / FK / CHECK bị vi phạm là bug của server, không phải lỗi của client
+        log.error("Unexpected data integrity violation (constraint={})", constraint, ex);
+        return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error",
+                "Đã xảy ra lỗi hệ thống", null);
+    }
+
+    private static String findConstraintName(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t instanceof ConstraintViolationException cve) {
+                return cve.getConstraintName();
+            }
+        }
+        return null;
     }
 
     private ResponseEntity<ErrorResponse> buildErrorResponse(
