@@ -1,5 +1,6 @@
 package com.billy.cinema_booking.exception;
 
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -28,6 +29,12 @@ public class GlobalExceptionHandler {
     private static final Map<String, String> UNIQUE_CONSTRAINT_MESSAGES = Map.of(
             "uq_room_cinema_name", "Tên phòng đã tồn tại trong rạp (kể cả phòng đang ngừng hoạt động)",
             "uq_seat_room_row_number", "Ghế đã tồn tại trong phòng");
+
+    /**
+     * SQLSTATE exclusion_violation của Postgres. Hibernate không đọc được tên exclusion constraint (trả null)
+     * nên phải nhận diện bằng mã lỗi. Hiện chỉ có một constraint loại này: ex_showtime_room_overlap.
+     */
+    private static final String EXCLUSION_VIOLATION = "23P01";
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException ex) {
@@ -76,6 +83,9 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
         String constraint = findConstraintName(ex);
         String message = constraint == null ? null : UNIQUE_CONSTRAINT_MESSAGES.get(constraint);
+        if (isExclusionViolation(ex)) {
+            message = "Phòng đã có suất chiếu khác trong khung giờ này";
+        }
         if (message != null) {
             return buildErrorResponse(HttpStatus.CONFLICT, "Conflict", message, null);
         }
@@ -83,6 +93,10 @@ public class GlobalExceptionHandler {
         log.error("Unexpected data integrity violation (constraint={})", constraint, ex);
         return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error",
                 "Đã xảy ra lỗi hệ thống", null);
+    }
+
+    private static boolean isExclusionViolation(DataIntegrityViolationException ex) {
+        return ex.getMostSpecificCause() instanceof SQLException sql && EXCLUSION_VIOLATION.equals(sql.getSQLState());
     }
 
     private static String findConstraintName(Throwable ex) {
