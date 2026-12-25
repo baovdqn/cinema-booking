@@ -5,22 +5,28 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.billy.cinema_booking.dto.request.CreateShowtimeRequest;
+import com.billy.cinema_booking.dto.response.PageResponse;
 import com.billy.cinema_booking.dto.response.ShowtimeResponse;
 import com.billy.cinema_booking.entity.SeatType;
 import com.billy.cinema_booking.service.ShowtimeService;
@@ -61,6 +67,27 @@ class ShowtimeControllerTest {
         create("2030-01-30T19:00:00+07:00", "{}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.prices").exists());
+        verifyNoInteractions(showtimeService);
+    }
+
+    @Test
+    void getSchedule_bindsFilters_andDefaultsToStartTimeOrder() throws Exception {
+        PageRequest defaultPage = PageRequest.of(0, 20, Sort.by("startTime"));
+        when(showtimeService.getSchedule(1L, null, LocalDate.of(2030, 1, 30), defaultPage))
+                .thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
+
+        mockMvc.perform(get("/showtimes?movieId=1&date=2030-01-30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(20));
+    }
+
+    @Test
+    void getSchedule_invalidParameters_return400InStandardFormat() throws Exception {
+        for (String url : List.of("/showtimes", "/showtimes?movieId=1&date=30-01-2030", "/showtimes?movieId=1&sort=id")) {
+            mockMvc.perform(get(url))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").exists());
+        }
         verifyNoInteractions(showtimeService);
     }
 

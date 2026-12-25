@@ -10,7 +10,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,7 +25,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 
 import com.billy.cinema_booking.dto.request.CreateShowtimeRequest;
@@ -55,6 +62,9 @@ class ShowtimeServiceImplTest {
     private RoomRepository roomRepository;
     @Mock
     private SeatRepository seatRepository;
+    /** 20:00 ngày 30/01 giờ UTC, tức đã sang 03:00 ngày 31/01 ở Việt Nam. */
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2030-01-30T20:00:00Z"), ZoneOffset.UTC);
 
     @InjectMocks
     private ShowtimeServiceImpl showtimeService;
@@ -125,6 +135,31 @@ class ShowtimeServiceImplTest {
                 2L, START.plusSeconds(7200), START)).thenReturn(Optional.of(existing));
 
         assertRejected(HttpStatus.CONFLICT, "19:00 30/01/2030", () -> showtimeService.createShowtime(validRequest()));
+    }
+
+    @Test
+    void getSchedule_futureDate_coversWholeDayInCinemaTimeZone() {
+        assertScheduleRange(LocalDate.of(2030, 2, 5), "2030-02-04T17:00:00Z", "2030-02-05T17:00:00Z");
+    }
+
+    @Test
+    void getSchedule_withoutDate_usesTodayInVietnam_andHidesShowtimesClosedForSale() {
+        assertScheduleRange(null, "2030-01-30T20:15:00Z", "2030-01-31T17:00:00Z");
+    }
+
+    private void assertScheduleRange(LocalDate date, String from, String to) {
+        PageRequest expectedPage = PageRequest.of(1, 5, Sort.by("startTime", "id"));
+        when(showtimeRepository.findSchedule(1L, 3L, Instant.parse(from), Instant.parse(to), expectedPage))
+                .thenReturn(Page.empty());
+
+        showtimeService.getSchedule(1L, 3L, date, PageRequest.of(1, 5, Sort.by("startTime")));
+
+        verify(showtimeRepository).findSchedule(1L, 3L, Instant.parse(from), Instant.parse(to), expectedPage);
+    }
+
+    @Test
+    void getSeatMap_unknownShowtime_throwsNotFound() {
+        assertThatThrownBy(() -> showtimeService.getSeatMap(9L)).isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test

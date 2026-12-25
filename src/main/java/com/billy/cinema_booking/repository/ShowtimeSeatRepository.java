@@ -1,10 +1,13 @@
 package com.billy.cinema_booking.repository;
 
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import com.billy.cinema_booking.dto.response.ShowtimeSeatResponse;
 import com.billy.cinema_booking.entity.ShowtimeSeat;
 import com.billy.cinema_booking.entity.ShowtimeSeatId;
 
@@ -30,6 +33,16 @@ public interface ShowtimeSeatRepository extends JpaRepository<ShowtimeSeat, Show
             WHERE s.room_id = :roomId AND s.is_active
             """)
     int insertActiveSeats(Long showtimeId, Long roomId, Long standardPrice, Long vipPrice, Long couplePrice);
+
+    /** Sơ đồ ghế của suất, theo thứ tự hàng admin đã khai báo. ShowtimeSeat không có quan hệ JPA nên join bằng id. */
+    @Query("""
+            select new com.billy.cinema_booking.dto.response.ShowtimeSeatResponse(
+                s.id, s.seatRow, s.seatNumber, s.seatType, ss.price, ss.status)
+            from ShowtimeSeat ss join Seat s on s.id = ss.seatId
+            where ss.showtimeId = :showtimeId
+            order by s.id
+            """)
+    List<ShowtimeSeatResponse> findSeatMap(Long showtimeId);
 
     // Một câu DELETE. Derived deleteByShowtimeId sẽ SELECT hết rồi DELETE từng dòng.
     @Modifying
