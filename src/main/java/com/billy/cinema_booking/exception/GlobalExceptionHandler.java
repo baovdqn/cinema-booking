@@ -9,6 +9,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -25,7 +26,8 @@ public class GlobalExceptionHandler {
 
     /** Unique constraint trong DB → message 409 trả cho client. */
     private static final Map<String, String> UNIQUE_CONSTRAINT_MESSAGES = Map.of(
-            "uq_room_cinema_name", "Tên phòng đã tồn tại trong rạp (kể cả phòng đang ngừng hoạt động)");
+            "uq_room_cinema_name", "Tên phòng đã tồn tại trong rạp (kể cả phòng đang ngừng hoạt động)",
+            "uq_seat_room_row_number", "Ghế đã tồn tại trong phòng");
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException ex) {
@@ -39,6 +41,13 @@ public class GlobalExceptionHandler {
             fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage());
         }
         return buildErrorResponse(HttpStatus.BAD_REQUEST, "Bad Request", "Dữ liệu đầu vào không hợp lệ", fieldErrors);
+    }
+
+    /** JSON hỏng, sai kiểu hoặc sai giá trị enum. Không trả ex.getMessage() vì lộ tên class nội bộ. */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleNotReadable(HttpMessageNotReadableException ex) {
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, "Bad Request",
+                "Body không đọc được: JSON sai cú pháp hoặc có giá trị không hợp lệ", null);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
