@@ -1,5 +1,7 @@
 package com.billy.cinema_booking.service.impl;
 
+import java.time.Instant;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -16,6 +18,7 @@ import com.billy.cinema_booking.exception.BusinessException;
 import com.billy.cinema_booking.exception.ResourceNotFoundException;
 import com.billy.cinema_booking.repository.CinemaRepository;
 import com.billy.cinema_booking.repository.RoomRepository;
+import com.billy.cinema_booking.repository.ShowtimeRepository;
 import com.billy.cinema_booking.service.RoomService;
 
 import lombok.RequiredArgsConstructor;
@@ -26,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 public class RoomServiceImpl implements RoomService {
     private final RoomRepository roomRepository;
     private final CinemaRepository cinemaRepository;
+    private final ShowtimeRepository showtimeRepository;
 
     @Override
     public PageResponse<RoomResponse> getAllRooms(Long cinemaId, Pageable pageable) {
@@ -64,6 +68,9 @@ public class RoomServiceImpl implements RoomService {
         Room room = findRoomOrThrow(id);
         String name = request.name().trim();
         ensureNameAvailable(room.getCinema().getId(), name, id);
+        if (Boolean.FALSE.equals(request.isActive())) {
+            ensureNoUnfinishedShowtime(id);
+        }
 
         room.setName(name);
         if (request.isActive() != null) {
@@ -76,13 +83,22 @@ public class RoomServiceImpl implements RoomService {
     @Transactional
     public void deleteRoom(Long id) {
         Room room = findRoomOrThrow(id);
+        ensureNoUnfinishedShowtime(id);
         room.setIsActive(false);
         roomRepository.save(room);
     }
 
+    /** Khóa dòng room để không có suất chiếu nào được tạo xen vào giữa lúc kiểm tra và lúc tắt phòng. */
     private Room findRoomOrThrow(Long id) {
-        return roomRepository.findById(id)
+        return roomRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Room not found with id: " + id));
+    }
+
+    private void ensureNoUnfinishedShowtime(Long roomId) {
+        if (showtimeRepository.existsByRoomIdAndEndTimeAfter(roomId, Instant.now())) {
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "Phòng " + roomId + " còn suất chiếu chưa kết thúc, không thể ngừng hoạt động");
+        }
     }
 
     private Cinema findActiveCinemaOrThrow(Long cinemaId) {
