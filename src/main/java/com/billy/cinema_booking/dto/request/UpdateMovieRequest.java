@@ -8,10 +8,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 @Schema(description = "Dữ liệu yêu cầu cập nhật thông tin phim")
 public record UpdateMovieRequest(
         @NotBlank(message = "Tên phim không được để trống")
+        @Size(max = 255, message = "Tên phim không được vượt quá 255 ký tự")
         @Schema(description = "Tiêu đề phim", example = "Avatar: Dòng chảy của nước")
         String title,
 
@@ -24,6 +26,7 @@ public record UpdateMovieRequest(
         @Schema(description = "Ngày khởi chiếu", example = "2026-12-16")
         LocalDate releaseDate,
 
+        @Size(max = 255, message = "Key poster không được vượt quá 255 ký tự")
         @Schema(description = "Key lưu ảnh poster", example = "posters/avatar-2.jpg")
         String posterKey,
 

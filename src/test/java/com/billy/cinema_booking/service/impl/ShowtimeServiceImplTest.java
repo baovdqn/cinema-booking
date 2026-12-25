@@ -34,12 +34,16 @@ import org.springframework.http.HttpStatus;
 
 import com.billy.cinema_booking.dto.request.CreateShowtimeRequest;
 import com.billy.cinema_booking.dto.response.ShowtimeResponse;
+import com.billy.cinema_booking.dto.response.ShowtimeSeatMapResponse;
+import com.billy.cinema_booking.dto.response.ShowtimeSeatResponse;
+import com.billy.cinema_booking.dto.response.ShowtimeSeatStatus;
 import com.billy.cinema_booking.entity.Cinema;
 import com.billy.cinema_booking.entity.Movie;
 import com.billy.cinema_booking.entity.MovieStatus;
 import com.billy.cinema_booking.entity.Room;
 import com.billy.cinema_booking.entity.SeatType;
 import com.billy.cinema_booking.entity.Showtime;
+import com.billy.cinema_booking.entity.ShowtimeSeat;
 import com.billy.cinema_booking.exception.BusinessException;
 import com.billy.cinema_booking.exception.ResourceNotFoundException;
 import com.billy.cinema_booking.repository.MovieRepository;
@@ -108,6 +112,15 @@ class ShowtimeServiceImplTest {
     }
 
     @Test
+    void createShowtime_unknownMovieOrRoom_isUnprocessable() {
+        Map<SeatType, Long> prices = Map.of(SeatType.STANDARD, 1L);
+        assertRejected(HttpStatus.UNPROCESSABLE_CONTENT, "Phim",
+                () -> showtimeService.createShowtime(new CreateShowtimeRequest(99L, 2L, START, prices)));
+        assertRejected(HttpStatus.UNPROCESSABLE_CONTENT, "Phòng",
+                () -> showtimeService.createShowtime(new CreateShowtimeRequest(1L, 99L, START, prices)));
+    }
+
+    @Test
     void createShowtime_inactiveCinema_isUnprocessable() {
         room.getCinema().setIsActive(false);
         assertRejected(HttpStatus.UNPROCESSABLE_CONTENT, "Phòng", () -> showtimeService.createShowtime(validRequest()));
@@ -155,6 +168,25 @@ class ShowtimeServiceImplTest {
         showtimeService.getSchedule(1L, 3L, date, PageRequest.of(1, 5, Sort.by("startTime")));
 
         verify(showtimeRepository).findSchedule(1L, 3L, Instant.parse(from), Instant.parse(to), expectedPage);
+    }
+
+    @Test
+    void getSeatMap_groupsByRow_andTranslatesStatus() {
+        when(showtimeSeatRepository.findSeatMap(9L)).thenReturn(List.of(
+                aSeat("B", 1, ShowtimeSeat.STATUS_SOLD),
+                aSeat("B", 2, ShowtimeSeat.STATUS_AVAILABLE),
+                aSeat("A", 1, ShowtimeSeat.STATUS_AVAILABLE)));
+
+        ShowtimeSeatMapResponse result = showtimeService.getSeatMap(9L);
+
+        assertThat(result.rows()).extracting(ShowtimeSeatMapResponse.Row::row).containsExactly("B", "A");
+        assertThat(result.rows().get(0).seats()).extracting(ShowtimeSeatResponse::status)
+                .containsExactly(ShowtimeSeatStatus.SOLD, ShowtimeSeatStatus.AVAILABLE);
+        verifyNoInteractions(showtimeRepository);
+    }
+
+    private static ShowtimeSeatResponse aSeat(String row, int number, short status) {
+        return new ShowtimeSeatResponse(number, row, number, SeatType.STANDARD, 90_000L, status);
     }
 
     @Test

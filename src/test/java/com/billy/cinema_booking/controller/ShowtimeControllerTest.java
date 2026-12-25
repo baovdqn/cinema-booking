@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.billy.cinema_booking.dto.request.CreateShowtimeRequest;
 import com.billy.cinema_booking.dto.response.PageResponse;
 import com.billy.cinema_booking.dto.response.ShowtimeResponse;
+import com.billy.cinema_booking.dto.response.ShowtimeSeatMapResponse;
 import com.billy.cinema_booking.entity.SeatType;
 import com.billy.cinema_booking.service.ShowtimeService;
 
@@ -89,6 +90,17 @@ class ShowtimeControllerTest {
                     .andExpect(jsonPath("$.message").exists());
         }
         verifyNoInteractions(showtimeService);
+    }
+
+    @Test
+    void getById_andSeatMap_return200() throws Exception {
+        when(showtimeService.getShowtimeById(9L)).thenReturn(
+                new ShowtimeResponse(9L, 1L, 2L, Instant.EPOCH, Instant.EPOCH, Instant.EPOCH, Instant.EPOCH));
+        when(showtimeService.getSeatMap(9L)).thenReturn(new ShowtimeSeatMapResponse(9L, List.of()));
+
+        mockMvc.perform(get("/showtimes/9")).andExpect(status().isOk()).andExpect(jsonPath("$.roomId").value(2));
+        mockMvc.perform(get("/showtimes/9/seats")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.showtimeId").value(9));
     }
 
     @Test

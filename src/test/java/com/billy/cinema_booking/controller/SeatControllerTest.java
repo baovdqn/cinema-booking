@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -70,6 +71,13 @@ class SeatControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.rows").exists());
         verifyNoInteractions(seatService);
+    }
+
+    @Test
+    void getSeatMap_returns200() throws Exception {
+        when(seatService.getSeatMap(1L)).thenReturn(new SeatMapResponse(1L, 0, List.of()));
+
+        mockMvc.perform(get("/rooms/1/seats")).andExpect(status().isOk()).andExpect(jsonPath("$.roomId").value(1));
     }
 
     @Test
