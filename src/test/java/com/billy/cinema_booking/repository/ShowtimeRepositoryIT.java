@@ -15,12 +15,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 
+import com.billy.cinema_booking.TestcontainersConfiguration;
 import com.billy.cinema_booking.dto.response.ShowtimeListItemResponse;
 import com.billy.cinema_booking.dto.response.ShowtimeSeatResponse;
 import com.billy.cinema_booking.dto.response.ShowtimeSeatStatus;
@@ -36,12 +38,13 @@ import com.billy.cinema_booking.exception.GlobalExceptionHandler;
 import jakarta.persistence.EntityManager;
 
 /**
- * Chạy trên Postgres thật (cần docker compose up), vì exclusion constraint và native query không giả lập được.
+ * Chạy trên Postgres thật, vì exclusion constraint và native query không giả lập được.
  * Mỗi test tự rollback nên không để lại dữ liệu.
  */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+@Import(TestcontainersConfiguration.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-class ShowtimeRepositoryTest {
+class ShowtimeRepositoryIT {
     private static final Instant SEVEN_PM = Instant.parse("2030-01-30T12:00:00Z");
     private static final Instant NINE_PM = Instant.parse("2030-01-30T14:00:00Z");
 

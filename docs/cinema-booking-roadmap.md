@@ -91,7 +91,7 @@
 - [x] Tách DTO khỏi entity, validation đầu vào
 - [x] Xử lý lỗi tập trung (`@RestControllerAdvice`)
 - [x] Tài liệu API bằng springdoc (Swagger UI)
-- [ ] Test đầu tiên: JUnit 5, Mockito, test repository với Testcontainers (Postgres thật)
+- [x] Test đầu tiên: JUnit 5, Mockito, test repository với Testcontainers (Postgres thật)
 
 **Kiến thức cần học:** JPA/Hibernate (quan hệ, lazy vs eager, `@Transactional`), bài toán N+1, DTO, đọc stack trace, test pyramid trong Java.
 

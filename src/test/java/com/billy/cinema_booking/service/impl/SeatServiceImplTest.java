@@ -97,6 +97,30 @@ class SeatServiceImplTest {
     }
 
     @Test
+    void getSeatMap_inactiveOrUnknownRoom_throwsNotFound() {
+        assertThatThrownBy(() -> seatService.getSeatMap(1L)).isInstanceOf(ResourceNotFoundException.class);
+        verifyNoInteractions(seatRepository);
+    }
+
+    @Test
+    void getSeatMap_includesInactiveSeats() {
+        Seat broken = new Seat();
+        broken.setSeatRow("A");
+        broken.setIsActive(false);
+        when(roomRepository.findByIdAndIsActiveTrueAndCinemaIsActiveTrue(1L))
+                .thenReturn(Optional.of(aRoom(true, true)));
+        when(seatRepository.findByRoomIdOrderByIdAsc(1L)).thenReturn(List.of(broken));
+
+        assertThat(seatService.getSeatMap(1L).totalSeats()).isEqualTo(1);
+    }
+
+    @Test
+    void updateSeat_unknownSeat_throwsNotFound() {
+        assertThatThrownBy(() -> seatService.updateSeat(7, new UpdateSeatRequest(SeatType.VIP, null)))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
     void updateSeat_onlyChangesFieldsThatWereSent() {
         Seat seat = new Seat();
         seat.setSeatType(SeatType.VIP);
