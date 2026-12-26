@@ -3,9 +3,13 @@ package com.billy.cinema_booking.repository;
 import java.time.Instant;
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import com.billy.cinema_booking.dto.response.ShowtimeListItemResponse;
 import com.billy.cinema_booking.entity.Showtime;
 
 @Repository
@@ -16,6 +20,22 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
      */
     Optional<Showtime> findFirstByRoomIdAndStartTimeBeforeAndEndTimeAfterOrderByStartTimeAsc(
             Long roomId, Instant newEnd, Instant newStart);
+
+    /**
+     * Lịch chiếu của một phim trong khoảng [from, to). cinemaId null = mọi rạp.
+     * DTO projection lấy luôn tên phòng và rạp trong một câu SQL. Trả entity Showtime rồi gọi
+     * getRoom().getCinema() sẽ gây N+1: 100 suất tốn 151 câu.
+     */
+    @Query("""
+            select new com.billy.cinema_booking.dto.response.ShowtimeListItemResponse(
+                s.id, s.startTime, s.endTime, r.id, r.name, c.id, c.name)
+            from Showtime s join s.room r join r.cinema c
+            where s.movie.id = :movieId
+              and s.startTime >= :from and s.startTime < :to
+              and (:cinemaId is null or c.id = :cinemaId)
+            """)
+    Page<ShowtimeListItemResponse> findSchedule(
+            Long movieId, Long cinemaId, Instant from, Instant to, Pageable pageable);
 
     boolean existsByRoomIdAndEndTimeAfter(Long roomId, Instant time);
 

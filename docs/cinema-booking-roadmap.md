@@ -87,7 +87,7 @@
 - [x] Entity và quan hệ JPA cho `cinema`, `room`, `seat`, `movie`, `showtime`
 - [ ] API admin: CRUD phim, rạp, phòng, suất chiếu (đã xong `Movie`, `Cinema`, `Room`, `Seat`; `Showtime` có tạo và xóa, chưa có sửa)
 - [x] Khi tạo suất chiếu, sinh sẵn dòng `showtime_seat` cho mọi ghế của phòng
-- [ ] API khách: danh sách phim, chi tiết phim, suất chiếu theo phim, rạp, ngày (có phân trang) (đã xong `Movie`, `Cinema`; còn `Showtime`)
+- [x] API khách: danh sách phim, chi tiết phim, suất chiếu theo phim, rạp, ngày (có phân trang)
 - [x] Tách DTO khỏi entity, validation đầu vào
 - [x] Xử lý lỗi tập trung (`@RestControllerAdvice`)
 - [x] Tài liệu API bằng springdoc (Swagger UI)
@@ -97,7 +97,7 @@
 
 **Thí nghiệm**
 
-- [ ] Cố tình gây N+1, log SQL, đếm số câu, rồi sửa bằng fetch join hoặc entity graph
+- [x] Cố tình gây N+1, log SQL, đếm số câu, rồi sửa bằng fetch join hoặc entity graph (số đo: `docs/changelog/2026-12-25-showtime-listing.md`)
 
 **Hoàn thành khi:** UC2, UC3, UC9 (chưa có poster) chạy qua Swagger, có test cho các service chính.
 
