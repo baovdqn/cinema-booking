@@ -92,7 +92,7 @@ class ShowtimeServiceImplTest {
 
     @Test
     void createShowtime_computesEndTime_andGeneratesSeats() {
-        when(showtimeRepository.save(any())).thenAnswer(inv -> {
+        when(showtimeRepository.saveAndFlush(any())).thenAnswer(inv -> {
             Showtime saved = inv.getArgument(0);
             saved.setId(9L);
             return saved;
@@ -195,9 +195,76 @@ class ShowtimeServiceImplTest {
     }
 
     @Test
+    void updateShowtime_recomputesEndTime_andRegeneratesSeats() {
+        Showtime showtime = anExistingShowtime(Instant.parse("2030-02-01T12:00:00Z"));
+
+        ShowtimeResponse result = showtimeService.updateShowtime(9L, validRequest());
+
+        assertThat(result.endTime()).isEqualTo(Instant.parse("2030-01-30T14:00:00Z"));
+        assertThat(showtime.getRoom()).isSameAs(room);
+        assertThat(showtime.getMovie()).isSameAs(movie);
+        InOrder order = inOrder(showtimeSeatRepository);
+        order.verify(showtimeSeatRepository).deleteAllByShowtimeId(9L);
+        order.verify(showtimeSeatRepository).insertActiveSeats(9L, 2L, 90_000L, 120_000L, null);
+    }
+
+    @Test
+    void updateShowtime_unknownId_throwsNotFound() {
+        assertThatThrownBy(() -> showtimeService.updateShowtime(9L, validRequest()))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verifyNoInteractions(showtimeSeatRepository);
+    }
+
+    /** Clock đang là 20:00Z, nên suất chiếu lúc 20:15Z trở về trước đã đóng bán. */
+    @Test
+    void updateShowtime_salesClosed_isConflict() {
+        anExistingShowtime(Instant.parse("2030-01-30T20:15:00Z"));
+
+        assertUpdateRejected(HttpStatus.CONFLICT, "đóng bán");
+        verifyNoInteractions(showtimeSeatRepository);
+    }
+
+    @Test
+    void updateShowtime_withSoldSeat_isConflict() {
+        anExistingShowtime(Instant.parse("2030-02-01T12:00:00Z"));
+        when(showtimeSeatRepository.existsByShowtimeIdAndStatus(9L, ShowtimeSeat.STATUS_SOLD)).thenReturn(true);
+
+        assertUpdateRejected(HttpStatus.CONFLICT, "đã bán");
+    }
+
+    @Test
+    void updateShowtime_overlapWithAnotherShowtime_isConflict() {
+        anExistingShowtime(Instant.parse("2030-02-01T12:00:00Z"));
+        Showtime other = new Showtime();
+        other.setStartTime(START);
+        other.setEndTime(START.plusSeconds(3600));
+        when(showtimeRepository.findFirstByRoomIdAndIdNotAndStartTimeBeforeAndEndTimeAfterOrderByStartTimeAsc(
+                2L, 9L, START.plusSeconds(7200), START)).thenReturn(Optional.of(other));
+
+        assertUpdateRejected(HttpStatus.CONFLICT, "đã có suất chiếu");
+    }
+
+    private Showtime anExistingShowtime(Instant startTime) {
+        Showtime showtime = new Showtime();
+        showtime.setId(9L);
+        showtime.setStartTime(startTime);
+        when(showtimeRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(showtime));
+        return showtime;
+    }
+
+    private void assertUpdateRejected(HttpStatus status, String messagePart) {
+        assertThatThrownBy(() -> showtimeService.updateShowtime(9L, validRequest()))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(status);
+                    assertThat(ex.getMessage()).contains(messagePart);
+                });
+        verify(showtimeSeatRepository, never()).deleteAllByShowtimeId(any());
+    }
+
+    @Test
     void deleteShowtime_removesSeatsBeforeShowtime() {
         Showtime showtime = new Showtime();
-        when(showtimeRepository.findById(9L)).thenReturn(Optional.of(showtime));
+        when(showtimeRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(showtime));
 
         showtimeService.deleteShowtime(9L);
 
@@ -217,7 +284,7 @@ class ShowtimeServiceImplTest {
             assertThat(ex.getStatus()).isEqualTo(status);
             assertThat(ex.getMessage()).contains(messagePart);
         });
-        verify(showtimeRepository, never()).save(any());
+        verify(showtimeRepository, never()).saveAndFlush(any());
         verifyNoInteractions(showtimeSeatRepository);
     }
 

@@ -85,7 +85,7 @@
 
 - [x] Tự viết changelog `002` (showtime) và `003` (showtime_seat)
 - [x] Entity và quan hệ JPA cho `cinema`, `room`, `seat`, `movie`, `showtime`
-- [ ] API admin: CRUD phim, rạp, phòng, suất chiếu (đã xong `Movie`, `Cinema`, `Room`, `Seat`; `Showtime` có tạo và xóa, chưa có sửa)
+- [x] API admin: CRUD phim, rạp, phòng, suất chiếu
 - [x] Khi tạo suất chiếu, sinh sẵn dòng `showtime_seat` cho mọi ghế của phòng
 - [x] API khách: danh sách phim, chi tiết phim, suất chiếu theo phim, rạp, ngày (có phân trang)
 - [x] Tách DTO khỏi entity, validation đầu vào

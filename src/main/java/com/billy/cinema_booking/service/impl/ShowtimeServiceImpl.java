@@ -8,6 +8,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +28,7 @@ import com.billy.cinema_booking.entity.MovieStatus;
 import com.billy.cinema_booking.entity.Room;
 import com.billy.cinema_booking.entity.SeatType;
 import com.billy.cinema_booking.entity.Showtime;
+import com.billy.cinema_booking.entity.ShowtimeSeat;
 import com.billy.cinema_booking.exception.BusinessException;
 import com.billy.cinema_booking.exception.ResourceNotFoundException;
 import com.billy.cinema_booking.repository.MovieRepository;
@@ -90,6 +92,19 @@ public class ShowtimeServiceImpl implements ShowtimeService {
     @Override
     @Transactional
     public ShowtimeResponse createShowtime(CreateShowtimeRequest request) {
+        return saveWithSeats(new Showtime(), request);
+    }
+
+    @Override
+    @Transactional
+    public ShowtimeResponse updateShowtime(Long id, CreateShowtimeRequest request) {
+        Showtime showtime = findShowtimeForUpdateOrThrow(id);
+        ensureStillEditable(showtime);
+        return saveWithSeats(showtime, request);
+    }
+
+    /** Dùng chung cho tạo và sửa. Suất mới thì chưa có id. */
+    private ShowtimeResponse saveWithSeats(Showtime showtime, CreateShowtimeRequest request) {
         Movie movie = movieRepository.findById(request.movieId())
                 .filter(m -> m.getStatus() != MovieStatus.ENDED)
                 .orElseThrow(() -> unprocessable(
@@ -103,15 +118,19 @@ public class ShowtimeServiceImpl implements ShowtimeService {
 
         Instant startTime = request.startTime();
         Instant endTime = startTime.plus(Duration.ofMinutes(movie.getDurationMinutes()));
-        ensureRoomIsFree(room.getId(), startTime, endTime);
+        ensureRoomIsFree(room.getId(), startTime, endTime, showtime.getId());
 
-        Showtime showtime = new Showtime();
+        boolean isNew = showtime.getId() == null;
         showtime.setMovie(movie);
         showtime.setRoom(room);
         showtime.setStartTime(startTime);
         showtime.setEndTime(endTime);
-        showtimeRepository.save(showtime);
+        // Flush ngay để updatedAt trong response là giá trị mới và lỗi trùng giờ từ DB văng ra sớm.
+        showtimeRepository.saveAndFlush(showtime);
 
+        if (!isNew) {
+            showtimeSeatRepository.deleteAllByShowtimeId(showtime.getId());
+        }
         showtimeSeatRepository.insertActiveSeats(showtime.getId(), room.getId(),
                 request.prices().get(SeatType.STANDARD),
                 request.prices().get(SeatType.VIP),
@@ -122,10 +141,21 @@ public class ShowtimeServiceImpl implements ShowtimeService {
     @Override
     @Transactional
     public void deleteShowtime(Long id) {
-        Showtime showtime = findShowtimeOrThrow(id);
+        Showtime showtime = findShowtimeForUpdateOrThrow(id);
         // showtime_seat không có khóa ngoại nên DB không tự dọn, phải xóa trong cùng transaction.
         showtimeSeatRepository.deleteAllByShowtimeId(id);
         showtimeRepository.delete(showtime);
+    }
+
+    private void ensureStillEditable(Showtime showtime) {
+        if (!showtime.getStartTime().isAfter(clock.instant().plus(SALES_CLOSE_BEFORE_START))) {
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "Suất " + showtime.getId() + " đã đóng bán, không thể sửa");
+        }
+        if (showtimeSeatRepository.existsByShowtimeIdAndStatus(showtime.getId(), ShowtimeSeat.STATUS_SOLD)) {
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "Suất " + showtime.getId() + " đã bán vé, không thể sửa");
+        }
     }
 
     private void ensurePricesCoverRoom(Long roomId, Map<SeatType, Long> prices) {
@@ -139,10 +169,14 @@ public class ShowtimeServiceImpl implements ShowtimeService {
         }
     }
 
-    private void ensureRoomIsFree(Long roomId, Instant startTime, Instant endTime) {
-        showtimeRepository
-                .findFirstByRoomIdAndStartTimeBeforeAndEndTimeAfterOrderByStartTimeAsc(roomId, endTime, startTime)
-                .ifPresent(existing -> {
+    /** @param showtimeId suất đang sửa, để không tự coi là trùng với chính nó; null khi tạo mới. */
+    private void ensureRoomIsFree(Long roomId, Instant startTime, Instant endTime, Long showtimeId) {
+        Optional<Showtime> overlapping = showtimeId == null
+                ? showtimeRepository.findFirstByRoomIdAndStartTimeBeforeAndEndTimeAfterOrderByStartTimeAsc(
+                        roomId, endTime, startTime)
+                : showtimeRepository.findFirstByRoomIdAndIdNotAndStartTimeBeforeAndEndTimeAfterOrderByStartTimeAsc(
+                        roomId, showtimeId, endTime, startTime);
+        overlapping.ifPresent(existing -> {
                     throw new BusinessException(HttpStatus.CONFLICT, String.format(
                             "Phòng %d đã có suất chiếu từ %s đến %s", roomId,
                             CINEMA_TIME.format(existing.getStartTime()),
@@ -152,6 +186,11 @@ public class ShowtimeServiceImpl implements ShowtimeService {
 
     private Showtime findShowtimeOrThrow(Long id) {
         return showtimeRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Showtime not found with id: " + id));
+    }
+
+    private Showtime findShowtimeForUpdateOrThrow(Long id) {
+        return showtimeRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Showtime not found with id: " + id));
     }
 
