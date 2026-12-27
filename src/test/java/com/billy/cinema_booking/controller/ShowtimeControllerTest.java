@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -101,6 +102,25 @@ class ShowtimeControllerTest {
         mockMvc.perform(get("/showtimes/9")).andExpect(status().isOk()).andExpect(jsonPath("$.roomId").value(2));
         mockMvc.perform(get("/showtimes/9/seats")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.showtimeId").value(9));
+    }
+
+    @Test
+    void updateShowtime_passesIdAndBodyToService() throws Exception {
+        Instant start = Instant.parse("2030-01-30T12:00:00Z");
+
+        mockMvc.perform(put("/showtimes/9").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"movieId": 1, "roomId": 2, "startTime": "2030-01-30T19:00:00+07:00", "prices": {"VIP": 120000}}"""))
+                .andExpect(status().isOk());
+
+        verify(showtimeService).updateShowtime(9L,
+                new CreateShowtimeRequest(1L, 2L, start, Map.of(SeatType.VIP, 120_000L)));
+    }
+
+    @Test
+    void updateShowtime_invalidBody_returns400() throws Exception {
+        mockMvc.perform(put("/showtimes/9").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(showtimeService);
     }
 
     @Test

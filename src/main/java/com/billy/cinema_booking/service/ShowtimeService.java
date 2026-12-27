@@ -20,5 +20,7 @@ public interface ShowtimeService {
 
     ShowtimeResponse createShowtime(CreateShowtimeRequest request);
 
+    ShowtimeResponse updateShowtime(Long id, CreateShowtimeRequest request);
+
     void deleteShowtime(Long id);
 }

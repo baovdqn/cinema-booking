@@ -2,6 +2,7 @@ package com.billy.cinema_booking;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,6 +14,7 @@ import java.time.ZoneId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
+import org.springframework.test.web.servlet.ResultActions;
 
 class ShowtimeApiIT extends IntegrationTest {
     private static final Duration MOVIE_LENGTH = Duration.ofMinutes(120);
@@ -56,6 +58,44 @@ class ShowtimeApiIT extends IntegrationTest {
         createShowtime(movie, room, TOMORROW.plusSeconds(60)).andExpect(status().isConflict());
         createShowtime(movie, room, TOMORROW.plus(MOVIE_LENGTH)).andExpect(status().isCreated());
         createShowtime(movie, aRoomWithSeats(cinema, "R2"), TOMORROW).andExpect(status().isCreated());
+    }
+
+    @Test
+    void updateShowtime_movesToAnotherRoom_andRegeneratesSeats() throws Exception {
+        long id = createdId(createShowtime(movie, room, TOMORROW));
+        long otherRoom = aRoomWithSeats(cinema, "R2");
+
+        // Dời 30 phút, chồng lên chính giờ cũ: không được tự coi là trùng lịch.
+        updateShowtime(id, room, TOMORROW.plusSeconds(1800)).andExpect(status().isOk());
+        updateShowtime(id, otherRoom, TOMORROW).andExpect(status().isOk())
+                .andExpect(jsonPath("$.roomId").value((int) otherRoom));
+
+        assertThat(count("SELECT count(*) FROM showtime_seat ss JOIN seat s ON s.id = ss.seat_id "
+                + "WHERE ss.showtime_id = ? AND s.room_id <> ?", id, otherRoom)).isZero();
+        get("/showtimes/" + id + "/seats").andExpect(jsonPath("$.rows[*].seats[*].price").value(hasItem(70000)));
+    }
+
+    /** Lỗi giữa chừng hay bị từ chối đều phải giữ nguyên suất và ghế cũ. */
+    @Test
+    void rejectedUpdate_keepsShowtimeAndSeats() throws Exception {
+        long id = createdId(createShowtime(movie, room, TOMORROW));
+        long otherRoom = aRoomWithSeats(cinema, "R2");
+        createdId(createShowtime(movie, otherRoom, TOMORROW));
+        long seats = count("SELECT count(*) FROM showtime_seat WHERE showtime_id = ?", id);
+
+        updateShowtime(id, otherRoom, TOMORROW).andExpect(status().isConflict());
+        jdbc.update("UPDATE showtime_seat SET status = 1 WHERE showtime_id = ?", id);
+        updateShowtime(id, room, TOMORROW.plusSeconds(1800)).andExpect(status().isConflict());
+
+        get("/showtimes/" + id).andExpect(jsonPath("$.startTime").value(TOMORROW.toString()))
+                .andExpect(jsonPath("$.roomId").value((int) room));
+        assertThat(count("SELECT count(*) FROM showtime_seat WHERE showtime_id = ? AND status = 1", id)).isEqualTo(seats);
+    }
+
+    private ResultActions updateShowtime(long id, long roomId, Instant start) throws Exception {
+        return send(HttpMethod.PUT, "/showtimes/" + id, """
+                {"movieId": %d, "roomId": %d, "startTime": "%s", "prices": {"STANDARD": 70000, "VIP": 80000, "COUPLE": 90000}}"""
+                .formatted(movie, roomId, start));
     }
 
     /** Transaction phải rollback cả showtime, không để lại suất chiếu không có ghế. */

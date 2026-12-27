@@ -11,7 +11,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
-@Schema(description = "Dữ liệu yêu cầu tạo suất chiếu")
+@Schema(description = "Dữ liệu yêu cầu tạo hoặc sửa suất chiếu")
 public record CreateShowtimeRequest(
         @NotNull(message = "ID phim không được để trống")
         @Schema(description = "ID phim", example = "1")

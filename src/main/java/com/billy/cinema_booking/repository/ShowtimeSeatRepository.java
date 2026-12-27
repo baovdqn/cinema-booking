@@ -44,6 +44,8 @@ public interface ShowtimeSeatRepository extends JpaRepository<ShowtimeSeat, Show
             """)
     List<ShowtimeSeatResponse> findSeatMap(Long showtimeId);
 
+    boolean existsByShowtimeIdAndStatus(Long showtimeId, Short status);
+
     // Một câu DELETE. Derived deleteByShowtimeId sẽ SELECT hết rồi DELETE từng dòng.
     @Modifying
     @Query("delete from ShowtimeSeat s where s.showtimeId = :showtimeId")
